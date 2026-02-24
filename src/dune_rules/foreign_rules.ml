@@ -215,7 +215,7 @@ let build_c
       ~sctx
       ~dir
       ~expander
-      ~include_flags
+      ~(include_flags : Command.Args.without_targets Command.Args.t)
       (loc, (src : Foreign.Source.t), dst)
   =
   let ctx = Super_context.context sctx in
@@ -294,39 +294,76 @@ let build_c
     | Msvc -> [ Command.Args.Concat ("", [ A "/Fo"; Target dst ]) ]
     | Cc | Other _ -> [ A "-o"; Target dst ]
   in
+  let src_path = Path.build (Foreign.Source.path src) in
+  (* We have to execute the rule in the library directory as the .o is
+     produced in the current directory *)
+  let c_compiler =
+    Super_context.resolve_program
+      ~loc:None
+      ~dir
+      sctx
+      (Ocaml_config.c_compiler ocaml.ocaml_config)
+  in
+  let stdlib_dir = ocaml.lib_config.stdlib_dir in
+  let caml_headers =
+    File_selector.of_glob ~dir:(Path.relative stdlib_dir "caml") (Glob.of_string "*.h")
+  in
+  let* () =
+    Super_context.add_rule
+      sctx
+      ~loc
+      ~dir
+      (let open Action_builder.With_targets.O in
+       Command.run_dyn_prog
+         ~dir:(Path.build dir)
+         c_compiler
+         ([ Command.Args.dyn with_user_and_std_flags
+          ; S [ A "-I"; Path stdlib_dir ]
+          ; Hidden_deps (Dep.Set.singleton (Dep.file_selector caml_headers))
+          ; Command.Args.as_any include_flags
+          ]
+          @ output_param
+          @ [ A "-c"; Dep src_path ])
+       (* With sandboxing we get errors like: bar.c:2:19: fatal error: foo.cxx:
+          No such file or directory #include "foo.cxx". (These errors happen only
+          when compiling c files.) *)
+       >>| Action.Full.add_sandbox Sandbox_config.no_sandboxing)
+  in
+  let entry_target = Path.Build.extend_basename dst ~suffix:".cc_entry" in
+  let content =
+    let open Action_builder.O in
+    let* prog = c_compiler in
+    let prog_str =
+      match prog with
+      | Ok path -> Path.to_string path
+      | Error nf -> nf.Action.Prog.Not_found.program
+    in
+    let+ args =
+      Command.expand_no_targets
+        ~dir:(Path.build dir)
+        (Command.Args.S
+           [ Command.Args.dyn with_user_and_std_flags
+           ; S [ A "-I"; Path stdlib_dir ]
+           ; Hidden_deps (Dep.Set.singleton (Dep.file_selector caml_headers))
+           ; include_flags
+           ; A "-c"
+           ; Dep src_path
+           ])
+    in
+    let arguments = prog_str :: Appendable_list.to_list args in
+    Json.(
+      to_string
+        (assoc
+           [ "directory", string (Path.to_absolute_filename (Path.build dir))
+           ; "arguments", list (List.map arguments ~f:string)
+           ; "file", string (Path.to_absolute_filename src_path)
+           ]))
+  in
   Super_context.add_rule
     sctx
     ~loc
     ~dir
-    (let open Action_builder.With_targets.O in
-     let src = Path.build (Foreign.Source.path src) in
-     (* We have to execute the rule in the library directory as the .o is
-        produced in the current directory *)
-     let c_compiler =
-       Super_context.resolve_program
-         ~loc:None
-         ~dir
-         sctx
-         (Ocaml_config.c_compiler ocaml.ocaml_config)
-     in
-     let stdlib_dir = ocaml.lib_config.stdlib_dir in
-     let caml_headers =
-       File_selector.of_glob ~dir:(Path.relative stdlib_dir "caml") (Glob.of_string "*.h")
-     in
-     Command.run_dyn_prog
-       ~dir:(Path.build dir)
-       c_compiler
-       ([ Command.Args.dyn with_user_and_std_flags
-        ; S [ A "-I"; Path stdlib_dir ]
-        ; Hidden_deps (Dep.Set.singleton (Dep.file_selector caml_headers))
-        ; include_flags
-        ]
-        @ output_param
-        @ [ A "-c"; Dep src ])
-     (* With sandboxing we get errors like: bar.c:2:19: fatal error: foo.cxx:
-        No such file or directory #include "foo.cxx". (These errors happen only
-        when compiling c files.) *)
-     >>| Action.Full.add_sandbox Sandbox_config.no_sandboxing)
+    (Action_builder.write_file_dyn entry_target content)
 ;;
 
 (* TODO: [requires] is a confusing name, probably because it's too general: it

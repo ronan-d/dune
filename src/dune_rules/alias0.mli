@@ -20,5 +20,6 @@ val unused_libs : Name.t
 val empty : Name.t
 val all : Name.t
 val default : Name.t
+val compile_commands : Name.t
 val is_standard : Name.t -> bool
 val register_as_standard : Name.t -> unit
