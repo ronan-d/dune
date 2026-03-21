@@ -7,15 +7,20 @@ etc.
 
 ## Configuration format and location
 
-Dune writes binary configuration files into `_build/<context>/.merlin-conf/`.
+Dune writes binary configuration files into
+`_build/<context>/<stanza-dir>/.merlin-conf/`.
 
 A **context** is a named build environment defined in the workspace file. Its
 name becomes a directory under `_build/`. The default context is simply called
 `default` (`Context_name.default = "default"` in
-`src/dune_engine/context_name.ml`), so on a standard project the files land in
-`_build/default/.merlin-conf/`. Additional contexts (e.g. for cross-compilation
-or alternative compiler switches) get their own sibling directories such as
-`_build/4.14/` or `_build/cross/`.
+`src/dune_engine/context_name.ml`). Additional contexts (e.g. for
+cross-compilation or alternative compiler switches) get their own sibling
+directories such as `_build/4.14/` or `_build/cross/`.
+
+The `.merlin-conf/` directory is placed **next to the stanza's build
+artifacts**, mirroring the source tree layout. For example, a library or
+executable defined in `bin/dune` produces
+`_build/default/bin/.merlin-conf/<id>`.
 
 File naming (defined in `src/dune_rules/merlin/merlin_ident.ml`):
 - Libraries: `.merlin-conf/lib-<lib_name>`
@@ -94,7 +99,8 @@ using csexp:
   ocamllsp communicates with. Input is `(File "<path>")` commands or `Halt`;
   output is merlin configuration s-expressions for the given file.
 - Configuration discovery: walks up from the file's directory looking for
-  `.merlin-conf/` inside `_build/<context>/`.
+  a `.merlin-conf/` directory, which sits alongside the stanza's build
+  artifacts (e.g. `_build/default/bin/.merlin-conf/`).
 
 Debugging commands:
 - **`dune ocaml merlin dump-config <path>`**: dumps the full config in
@@ -122,11 +128,11 @@ dune build
   └─ gen_rules.ml: iterate stanzas
        └─ lib_rules / exe_rules / melange_rules: Merlin.make → Merlin.t
             └─ Merlin.add_rules (if context has merlin enabled)
-                 └─ dot_merlin: writes _build/<ctx>/.merlin-conf/<id>
+                 └─ dot_merlin: writes _build/<ctx>/<stanza-dir>/.merlin-conf/<id>
 
 ocamllsp starts
   └─ dune ocaml-merlin start-session
        └─ receives (File "/path/to/foo.ml")
-            └─ walks up to find _build/<ctx>/.merlin-conf/
+            └─ walks up to find _build/<ctx>/<stanza-dir>/.merlin-conf/
                  └─ reads binary config, sends s-exp response to ocamllsp
 ```
