@@ -28,12 +28,15 @@ File naming (defined in `src/dune_rules/merlin/merlin_ident.ml`):
 - Melange targets: `.merlin-conf/melange-<target>`
 
 The constant `merlin_folder_name = ".merlin-conf"` is defined in
-`merlin_ident.ml`. Files use a persistent binary format at version 8, which
-allows forward-compatibility checking.
+`merlin_ident.ml`.
 
 ## Configuration content
 
-Each file inside the `.merlin-conf/` directory (e.g. `lib-mylib` or `exe-main`) contains a `Processed.t` record with:
+Each file inside the `.merlin-conf/` directory (e.g. `lib-mylib` or `exe-main`)
+is a binary file produced by OCaml's `Marshal` module, prefixed with a magic
+string of the form `DUNE-<name>v<version>:` for forward-compatibility checking
+(implemented in `src/dune_util/persistent.ml`). It encodes a `Processed.t`
+value with:
 
 **Global config** (shared across all modules in the stanza):
 - stdlib directory
