@@ -9,6 +9,14 @@ etc.
 
 Dune writes binary configuration files into `_build/<context>/.merlin-conf/`.
 
+A **context** is a named build environment defined in the workspace file. Its
+name becomes a directory under `_build/`. The default context is simply called
+`default` (`Context_name.default = "default"` in
+`src/dune_engine/context_name.ml`), so on a standard project the files land in
+`_build/default/.merlin-conf/`. Additional contexts (e.g. for cross-compilation
+or alternative compiler switches) get their own sibling directories such as
+`_build/4.14/` or `_build/cross/`.
+
 File naming (defined in `src/dune_rules/merlin/merlin_ident.ml`):
 - Libraries: `.merlin-conf/lib-<lib_name>`
 - Executables: `.merlin-conf/exe-<exe_name>` (hashed if multiple exes share a name)
