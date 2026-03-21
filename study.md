@@ -33,7 +33,7 @@ allows forward-compatibility checking.
 
 ## Configuration content
 
-Each `.merlin-conf` file contains a `Processed.t` record with:
+Each file inside the `.merlin-conf/` directory (e.g. `lib-mylib` or `exe-main`) contains a `Processed.t` record with:
 
 **Global config** (shared across all modules in the stanza):
 - stdlib directory
